@@ -1,0 +1,136 @@
+@page "/reservations"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject IBookingService Bookings
+@inject AuthenticationStateProvider Authentication
+@implements IDisposable
+
+<PageTitle>Мои брони</PageTitle>
+
+<h1>Мои брони</h1>
+
+@if (_message.Length > 0)
+{
+    <div class="@(_success ? "alert alert-success" : "alert alert-warning")" role="status">@_message</div>
+}
+
+@if (_reservations == null)
+{
+    <p role="status">Загрузка броней…</p>
+}
+else if (_reservations.Count == 0)
+{
+    <p>У вас пока нет броней.</p>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3">
+        @foreach (Reservation reservation in _reservations)
+        {
+            bool canEdit = reservation.Time > DateTime.Now;
+
+            <div class="col" @key="reservation.Id">
+                <article class="card h-100">
+                    <div class="card-header">Столик № @reservation.Table.Number</div>
+                    <div class="card-body">
+                        <p class="card-text">@reservation.Customer.Name</p>
+                        <p class="card-text">@reservation.Time.ToString("dd.MM.yyyy HH:mm")</p>
+
+                        @if (canEdit)
+                        {
+                            <span class="badge bg-success">Подтверждена</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">@(reservation.Time.AddMinutes(Reservation.DurationMinutes) > DateTime.Now ? "Началась" : "Завершена")</span>
+                        }
+                    </div>
+
+                    @if (canEdit)
+                    {
+                        <div class="card-footer d-flex flex-wrap gap-2">
+                            <a class="btn btn-primary btn-sm" href="booking/edit/@reservation.Id">Изменить</a>
+                            <button type="button" class="btn btn-outline-danger btn-sm"
+                                    disabled="@_canceling" @onclick="() => CancelAsync(reservation.Id)">Отменить</button>
+                        </div>
+                    }
+                </article>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    public string? Status { get; set; }
+
+    private List<Reservation>? _reservations;
+    private int _refresh;
+    private bool _canceling;
+    private bool _success;
+    private string _message = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Bookings.ReservationsChanged += UpdateReservations;
+        await LoadReservationsAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        _message = Status switch
+        {
+            "created" => "Столик забронирован.",
+            "updated" => "Изменения сохранены.",
+            _ => ""
+        };
+        _success = true;
+    }
+
+    private async Task LoadReservationsAsync()
+    {
+        int refresh = ++_refresh;
+        var state = await Authentication.GetAuthenticationStateAsync();
+        string? userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        List<Reservation> reservations = userId == null
+            ? new List<Reservation>()
+            : await Bookings.GetReservationsAsync(userId);
+
+        if (refresh == _refresh)
+            _reservations = reservations;
+    }
+
+    private async Task CancelAsync(int id)
+    {
+        if (_canceling)
+            return;
+
+        _canceling = true;
+        try
+        {
+            var state = await Authentication.GetAuthenticationStateAsync();
+            string? userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            _success = userId != null && await Bookings.CancelAsync(id, userId);
+            _message = _success ? "Бронь отменена." : "Эта бронь уже недоступна.";
+            await LoadReservationsAsync();
+        }
+        finally
+        {
+            _canceling = false;
+        }
+    }
+
+    private void UpdateReservations()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await LoadReservationsAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Bookings.ReservationsChanged -= UpdateReservations;
+    }
+}

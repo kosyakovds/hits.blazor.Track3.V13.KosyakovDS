@@ -1,0 +1,116 @@
+@page "/"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject IBookingService Bookings
+@implements IDisposable
+
+<PageTitle>Столики</PageTitle>
+
+<h1>Столики</h1>
+
+<div class="mb-3">
+    <label for="time" class="form-label">Дата и время</label>
+    <input id="time" type="datetime-local" class="form-control w-auto"
+           @bind="_time" @bind:after="ChangeTimeAsync" />
+    <div class="form-text">Бронь действует @Reservation.DurationMinutes минут.</div>
+</div>
+
+@if (!_time.HasValue || _time.Value <= DateTime.Now)
+{
+    <div class="alert alert-info" role="status">Выберите дату и время в будущем.</div>
+}
+else if (_tables == null || _reserved == null)
+{
+    <p role="status">Загрузка столиков…</p>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3">
+        @foreach (RestaurantTable table in _tables)
+        {
+            bool reserved = _reserved.Contains(table.Number);
+
+            <div class="col">
+                <article class="card h-100">
+                    <div class="card-header">Столик № @table.Number</div>
+                    <div class="card-body">
+                        <p class="card-text">Количество мест — @table.Seats</p>
+
+                        @if (reserved)
+                        {
+                            <span class="badge bg-secondary">Забронирован</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">Свободен</span>
+                        }
+                    </div>
+                    @if (!reserved)
+                    {
+                        <div class="card-footer">
+                            <a class="btn btn-primary"
+                               href="@($"booking/new/{table.Number}?time={_time.Value:s}")"
+                               aria-label="Забронировать столик № @table.Number">Забронировать</a>
+                        </div>
+                    }
+                </article>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    public DateTime? Time { get; set; }
+
+    private DateTime? _time;
+    private List<RestaurantTable>? _tables;
+    private List<int>? _reserved;
+    private int _refresh;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Bookings.ReservationsChanged += UpdateTables;
+        _tables = await Bookings.GetTablesAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        DateTime now = DateTime.Now;
+        _time = Time ?? now.Date.AddHours(now.Hour + 1);
+        await ChangeTimeAsync();
+    }
+
+    private async Task ChangeTimeAsync()
+    {
+        _reserved = null;
+        await LoadAvailabilityAsync();
+    }
+
+    private async Task LoadAvailabilityAsync()
+    {
+        int refresh = ++_refresh;
+
+        if (!_time.HasValue || _time.Value <= DateTime.Now)
+            return;
+
+        List<int> reserved = await Bookings.GetReservedTableNumbersAsync(_time.Value);
+
+        if (refresh == _refresh)
+            _reserved = reserved;
+    }
+
+    private void UpdateTables()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAvailabilityAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Bookings.ReservationsChanged -= UpdateTables;
+    }
+}

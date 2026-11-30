@@ -1,0 +1,172 @@
+@page "/booking/new/{TableNumber:int}"
+@page "/booking/edit/{Id:int}"
+@using System.ComponentModel.DataAnnotations
+@attribute [Authorize]
+@inject IBookingService Bookings
+@inject AuthenticationStateProvider Authentication
+@inject NavigationManager Navigation
+
+<PageTitle>@Title</PageTitle>
+
+<h1>@Title</h1>
+
+@if (_error.Length > 0)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+@if (Input != null)
+{
+    <EditForm Model="Input" FormName="BookingForm" method="post" OnValidSubmit="SaveAsync" class="booking-form">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label for="table" class="form-label">Столик</label>
+            <InputSelect id="table" class="form-select" @bind-Value="Input.TableNumber">
+                @foreach (RestaurantTable table in _tables)
+                {
+                    <option value="@table.Number">№ @table.Number · мест @table.Seats</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Input.TableNumber" />
+        </div>
+
+        <div class="mb-3">
+            <label for="name" class="form-label">Имя клиента</label>
+            <InputText id="name" class="form-control" maxlength="100" @bind-Value="Input.Name" />
+            <ValidationMessage For="() => Input.Name" />
+        </div>
+
+        <div class="mb-3">
+            <label for="time" class="form-label">Дата и время</label>
+            <InputDate id="time" class="form-control" Type="InputDateType.DateTimeLocal"
+                       ParsingErrorMessage="Укажите дату и время."
+                       @bind-Value="Input.Time" />
+            <ValidationMessage For="() => Input.Time" />
+        </div>
+
+        <button type="submit" class="btn btn-primary">@(Id.HasValue ? "Сохранить" : "Забронировать")</button>
+        <a href="@BackLink" class="btn btn-outline-secondary">Назад</a>
+    </EditForm>
+}
+else
+{
+    <a href="@BackLink" class="btn btn-outline-secondary">Назад</a>
+}
+
+@code {
+    [Parameter]
+    public int? TableNumber { get; set; }
+
+    [Parameter]
+    public int? Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    public DateTime? Time { get; set; }
+
+    [SupplyParameterFromForm]
+    private BookingInput? Input { get; set; }
+
+    private List<RestaurantTable> _tables = new List<RestaurantTable>();
+    private string? _userId;
+    private string _error = "";
+
+    private string Title
+    {
+        get { return Id.HasValue ? "Изменение брони" : "Новая бронь"; }
+    }
+
+    private string BackLink
+    {
+        get
+        {
+            if (Id.HasValue)
+                return "/reservations";
+
+            return Time.HasValue ? $"/?time={Time.Value:s}" : "/";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Authentication.GetAuthenticationStateAsync();
+        _userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (_userId == null)
+        {
+            Input = null;
+            return;
+        }
+
+        if (Id.HasValue)
+        {
+            Reservation? reservation = await Bookings.GetReservationAsync(Id.Value, _userId);
+
+            if (reservation == null || reservation.Time <= DateTime.Now)
+            {
+                Input = null;
+                _error = "Эта бронь недоступна для изменения.";
+                return;
+            }
+
+            Input ??= new BookingInput
+            {
+                TableNumber = reservation.TableNumber,
+                Name = reservation.Customer.Name,
+                Time = reservation.Time
+            };
+
+            _tables = await Bookings.GetTablesAsync();
+            return;
+        }
+
+        _tables = await Bookings.GetTablesAsync();
+        if (!TableNumber.HasValue || !_tables.Any(table => table.Number == TableNumber.Value))
+        {
+            Input = null;
+            _error = "Такого столика нет.";
+            return;
+        }
+
+        DateTime now = DateTime.Now;
+        Input ??= new BookingInput
+        {
+            TableNumber = TableNumber.Value,
+            Time = Time ?? now.Date.AddHours(now.Hour + 1)
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Input == null || !Input.Time.HasValue || _userId == null)
+            return;
+
+        BookingSaveResult result = await Bookings.SaveAsync(Id, Input.TableNumber, Input.Name, Input.Time.Value, _userId);
+
+        if (result == BookingSaveResult.Saved)
+        {
+            Navigation.NavigateTo(Id.HasValue ? "/reservations?status=updated" : "/reservations?status=created");
+            return;
+        }
+
+        _error = result switch
+        {
+            BookingSaveResult.Conflict => "Этот столик уже занят в выбранное время.",
+            BookingSaveResult.Invalid => "Проверьте имя и выберите время в будущем.",
+            BookingSaveResult.NotFound => "Столик или бронь недоступны.",
+            _ => "Не удалось сохранить бронь. Попробуйте ещё раз."
+        };
+    }
+
+    private class BookingInput
+    {
+        [Range(1, int.MaxValue, ErrorMessage = "Выберите столик.")]
+        public int TableNumber { get; set; }
+
+        [Required(ErrorMessage = "Введите имя клиента.")]
+        [StringLength(100, ErrorMessage = "Имя должно быть не длиннее 100 символов.")]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "Выберите дату и время.")]
+        public DateTime? Time { get; set; }
+    }
+}
