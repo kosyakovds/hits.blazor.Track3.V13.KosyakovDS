@@ -31,7 +31,7 @@ else
             bool reserved = _reserved.Contains(table.Number);
 
             <div class="col">
-                <article class="card h-100">
+                <article class="card h-100 @(reserved ? "table-busy" : "table-free")">
                     <div class="card-header">Столик № @table.Number</div>
                     <div class="card-body">
                         <p class="card-text">Количество мест — @table.Seats</p>

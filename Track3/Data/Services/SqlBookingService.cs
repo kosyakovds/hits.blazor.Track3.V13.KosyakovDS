@@ -38,11 +38,15 @@ public class SqlBookingService : IBookingService
     public async Task<List<Reservation>> GetReservationsAsync(string userId)
     {
         await using var db = await _contextFactory.CreateDbContextAsync();
-        return await db.Reservations.AsNoTracking()
+        List<Reservation> reservations = await db.Reservations.AsNoTracking()
             .Where(reservation => reservation.UserId == userId)
             .Include(reservation => reservation.Table)
-            .OrderBy(reservation => reservation.Time)
             .ToListAsync();
+
+        return reservations
+            .OrderBy(r => r.Time.AddMinutes(Reservation.DurationMinutes) <= DateTime.Now)
+            .ThenByDescending(r => r.Time)
+            .ToList();
     }
 
     public async Task<Reservation?> GetReservationAsync(int id, string userId)

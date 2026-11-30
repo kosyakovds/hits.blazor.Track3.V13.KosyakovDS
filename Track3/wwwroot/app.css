@@ -3,17 +3,27 @@ html, body {
 }
 
 a, .btn-link {
-    color: #006bb7;
+    color: #6d28d9;
 }
 
 .btn-primary {
     color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+    background-color: #7c3aed;
+    border-color: #6d28d9;
+}
+
+.btn {
+    border-radius: 8px;
+}
+
+.badge {
+    border-radius: 20px;
+    padding: 0.45em 0.8em;
+    font-weight: 500;
 }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #a78bfa;
 }
 
 .content {
@@ -52,4 +62,83 @@ h1:focus {
 
 .booking-form {
     max-width: 28rem;
+}
+
+body {
+    background-color: #f5f3ff;
+    color: #1f1b2e;
+}
+
+h1 {
+    color: #4c1d95;
+    margin-bottom: 1.25rem;
+}
+
+.btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+    background-color: #5b21b6;
+    border-color: #4c1d95;
+}
+
+.btn-outline-secondary {
+    color: #6d28d9;
+    border-color: #a78bfa;
+}
+
+    .btn-outline-secondary:hover {
+        background-color: #ede9fe;
+        color: #4c1d95;
+        border-color: #7c3aed;
+    }
+
+.card {
+    border: 1px solid #ddd6fe;
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(76, 29, 149, 0.08);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+    .card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 6px 14px rgba(76, 29, 149, 0.18);
+    }
+
+.card-header {
+    background-color: #ede9fe;
+    color: #4c1d95;
+    font-weight: 600;
+    border-bottom: 1px solid #ddd6fe;
+    border-radius: 10px 10px 0 0;
+}
+
+.card-footer {
+    background-color: white;
+    border-top: 1px solid #ede9fe;
+    border-radius: 0 0 10px 10px;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: #a78bfa;
+}
+
+.form-check-input:checked {
+    background-color: #7c3aed;
+    border-color: #7c3aed;
+}
+
+.alert-info {
+    background-color: #ede9fe;
+    border-color: #ddd6fe;
+    color: #4c1d95;
+}
+
+.nav-pills .nav-link.active {
+    background-color: #7c3aed;
+}
+
+.table-free {
+    border-left: 5px solid #22c55e;
+}
+
+.table-busy {
+    border-left: 5px solid #9ca3af;
 }
