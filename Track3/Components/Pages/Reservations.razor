@@ -42,7 +42,7 @@ else
                         }
                         else
                         {
-                            <span class="badge bg-secondary">@(reservation.Time.AddMinutes(Reservation.DurationMinutes) > DateTime.Now ? "Началась" : "Завершена")</span>
+                            <span class="badge bg-secondary">@(reservation.Time.AddMinutes(reservation.DurationMinutes) > DateTime.Now ? "Началась" : "Завершена")</span>
                         }
                     </div>
 

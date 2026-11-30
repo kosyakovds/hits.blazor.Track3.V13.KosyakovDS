@@ -39,10 +39,20 @@
 
         <div class="mb-3">
             <label for="time" class="form-label">Дата и время</label>
-            <InputDate id="time" class="form-control" Type="InputDateType.DateTimeLocal"
+            <InputDate id="time" class="form-control" Type="InputDateType.DateTimeLocal" step="900"
                        ParsingErrorMessage="Укажите дату и время."
                        @bind-Value="Input.Time" />
             <ValidationMessage For="() => Input.Time" />
+        </div>
+
+        <div class="mb-3">
+            <label for="duration" class="form-label">Длительность</label>
+            <InputSelect id="duration" class="form-select" @bind-Value="Input.DurationMinutes">
+                @for (int minutes = 15; minutes <= Reservation.MaxDurationMinutes; minutes += 15)
+                {
+                    <option value="@minutes">@DurationText(minutes)</option>
+                }
+            </InputSelect>
         </div>
 
         <button type="submit" class="btn btn-primary">@(Id.HasValue ? "Сохранить" : "Забронировать")</button>
@@ -112,7 +122,8 @@ else
             {
                 TableNumber = reservation.TableNumber,
                 Name = reservation.Customer.Name,
-                Time = reservation.Time
+                Time = reservation.Time,
+                DurationMinutes = reservation.DurationMinutes
             };
 
             _tables = await Bookings.GetTablesAsync();
@@ -135,12 +146,23 @@ else
         };
     }
 
+    private static string DurationText(int minutes)
+    {
+        if (minutes < 60)
+            return $"{minutes} мин.";
+
+        if (minutes % 60 == 0)
+            return $"{minutes / 60} ч.";
+
+        return $"{minutes / 60} ч. {minutes % 60} мин.";
+    }
+
     private async Task SaveAsync()
     {
         if (Input == null || !Input.Time.HasValue || _userId == null)
             return;
 
-        BookingSaveResult result = await Bookings.SaveAsync(Id, Input.TableNumber, Input.Name, Input.Time.Value, _userId);
+        BookingSaveResult result = await Bookings.SaveAsync(Id, Input.TableNumber, Input.Name, Input.Time.Value, Input.DurationMinutes, _userId);
 
         if (result == BookingSaveResult.Saved)
         {
@@ -168,5 +190,8 @@ else
 
         [Required(ErrorMessage = "Выберите дату и время.")]
         public DateTime? Time { get; set; }
+
+        [Range(15, 180, ErrorMessage = "Длительность должна быть от 15 до 180 минут.")]
+        public int DurationMinutes { get; set; } = 60;
     }
 }

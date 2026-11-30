@@ -29,7 +29,7 @@ public class SqlBookingService : IBookingService
             return new List<int>();
 
         await using var db = await _contextFactory.CreateDbContextAsync();
-        return await OverlappingReservations(db, time)
+        return await OverlappingReservations(db, time, Reservation.StepMinutes)
             .Select(reservation => reservation.TableNumber)
             .Distinct()
             .ToListAsync();
@@ -44,7 +44,7 @@ public class SqlBookingService : IBookingService
             .ToListAsync();
 
         return reservations
-            .OrderBy(r => r.Time.AddMinutes(Reservation.DurationMinutes) <= DateTime.Now)
+            .OrderBy(r => r.Time.AddMinutes(r.DurationMinutes) <= DateTime.Now)
             .ThenByDescending(r => r.Time)
             .ToList();
     }
@@ -56,11 +56,11 @@ public class SqlBookingService : IBookingService
             .SingleOrDefaultAsync(reservation => reservation.Id == id && reservation.UserId == userId);
     }
 
-    public async Task<BookingSaveResult> SaveAsync(int? id, int tableNumber, string name, DateTime time, string userId)
+    public async Task<BookingSaveResult> SaveAsync(int? id, int tableNumber, string name, DateTime time, int durationMinutes, string userId)
     {
         name = name.Trim();
 
-        if (name.Length == 0 || name.Length > 100 || !IsFutureTime(time))
+        if (name.Length == 0 || name.Length > 100 || !IsFutureTime(time) || !IsValidSlot(time, durationMinutes))
             return BookingSaveResult.Invalid;
 
         for (int attempt = 0; attempt < 3; attempt++)
@@ -68,7 +68,7 @@ public class SqlBookingService : IBookingService
             BookingSaveResult result;
             try
             {
-                result = await SaveReservationAsync(id, tableNumber, name, time, userId);
+                result = await SaveReservationAsync(id, tableNumber, name, time, durationMinutes, userId);
             }
             catch (Exception error) when (error is SqlException { Number: 1205 } ||
                                           error.InnerException is SqlException { Number: 1205 })
@@ -103,7 +103,7 @@ public class SqlBookingService : IBookingService
         return count > 0;
     }
 
-    private async Task<BookingSaveResult> SaveReservationAsync(int? id, int tableNumber, string name, DateTime time, string userId)
+    private async Task<BookingSaveResult> SaveReservationAsync(int? id, int tableNumber, string name, DateTime time, int durationMinutes, string userId)
     {
         await using var db = await _contextFactory.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
@@ -125,8 +125,8 @@ public class SqlBookingService : IBookingService
             return BookingSaveResult.NotFound;
 
         int currentId = id.GetValueOrDefault();
-        bool occupied = await OverlappingReservations(db, time)
-            .AnyAsync(value => value.TableNumber == tableNumber && value.Id != currentId);
+        bool occupied = await OverlappingReservations(db, time, durationMinutes)
+    .AnyAsync(value => value.TableNumber == tableNumber && value.Id != currentId);
 
         if (occupied)
             return BookingSaveResult.Conflict;
@@ -143,6 +143,7 @@ public class SqlBookingService : IBookingService
         reservation.TableNumber = tableNumber;
         reservation.Customer.Name = name;
         reservation.Time = time;
+        reservation.DurationMinutes = durationMinutes;
 
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -152,13 +153,21 @@ public class SqlBookingService : IBookingService
 
     private static bool IsFutureTime(DateTime time)
     {
-        return time > DateTime.Now && time <= DateTime.MaxValue.AddMinutes(-Reservation.DurationMinutes);
+        return time > DateTime.Now && time <= DateTime.MaxValue.AddMinutes(-Reservation.MaxDurationMinutes);
     }
 
-    private static IQueryable<Reservation> OverlappingReservations(ApplicationDbContext db, DateTime time)
+    private static bool IsValidSlot(DateTime time, int durationMinutes)
     {
-        DateTime start = time.AddMinutes(-Reservation.DurationMinutes);
-        DateTime end = time.AddMinutes(Reservation.DurationMinutes);
-        return db.Reservations.Where(reservation => reservation.Time > start && reservation.Time < end);
+        bool timeOk = time.Ticks % TimeSpan.TicksPerMinute == 0 && time.Minute % Reservation.StepMinutes == 0;
+        bool durationOk = durationMinutes >= Reservation.StepMinutes
+                          && durationMinutes <= Reservation.MaxDurationMinutes
+                          && durationMinutes % Reservation.StepMinutes == 0;
+        return timeOk && durationOk;
+    }
+
+    private static IQueryable<Reservation> OverlappingReservations(ApplicationDbContext db, DateTime start, int minutes)
+    {
+        DateTime end = start.AddMinutes(minutes);
+        return db.Reservations.Where(r => r.Time < end && r.Time.AddMinutes(r.DurationMinutes) > start);
     }
 }

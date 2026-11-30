@@ -11,8 +11,9 @@
 <div class="mb-3">
     <label for="time" class="form-label">Дата и время</label>
     <input id="time" type="datetime-local" class="form-control w-auto"
+            step="900"
            @bind="_time" @bind:after="ChangeTimeAsync" />
-    <div class="form-text">Бронь действует @Reservation.DurationMinutes минут.</div>
+    <div class="form-text">Свободное время проверяется с шагом @Reservation.StepMinutes минут.</div>
 </div>
 
 @if (!_time.HasValue || _time.Value <= DateTime.Now)

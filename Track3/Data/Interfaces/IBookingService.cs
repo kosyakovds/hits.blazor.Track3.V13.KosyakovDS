@@ -10,6 +10,6 @@ public interface IBookingService
     Task<List<int>> GetReservedTableNumbersAsync(DateTime time);
     Task<List<Reservation>> GetReservationsAsync(string userId);
     Task<Reservation?> GetReservationAsync(int id, string userId);
-    Task<BookingSaveResult> SaveAsync(int? id, int tableNumber, string name, DateTime time, string userId);
+    Task<BookingSaveResult> SaveAsync(int? id, int tableNumber, string name, DateTime time, int durationMinutes, string userId);
     Task<bool> CancelAsync(int id, string userId);
 }

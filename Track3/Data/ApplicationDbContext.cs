@@ -47,5 +47,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<Reservation>()
             .HasIndex(reservation => new { reservation.TableNumber, reservation.Time })
             .IsUnique();
+
+        builder.Entity<Reservation>().Property(r => r.DurationMinutes).HasDefaultValue(60);
     }
 }
