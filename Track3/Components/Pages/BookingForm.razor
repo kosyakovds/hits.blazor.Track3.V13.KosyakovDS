@@ -48,7 +48,7 @@
         <div class="mb-3">
             <label for="duration" class="form-label">Длительность</label>
             <InputSelect id="duration" class="form-select" @bind-Value="Input.DurationMinutes">
-                @for (int minutes = 15; minutes <= Reservation.MaxDurationMinutes; minutes += 15)
+                @for (int minutes = Reservation.StepMinutes; minutes <= Reservation.MaxDurationMinutes; minutes += Reservation.StepMinutes)
                 {
                     <option value="@minutes">@DurationText(minutes)</option>
                 }
